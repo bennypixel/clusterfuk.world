@@ -1,6 +1,7 @@
 // @ts-check
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
+import cloudflare from '@astrojs/cloudflare';
 import { readFileSync } from 'node:fs';
 
 import { rehypeEvidenceTags } from './scripts/lib/rehype-evidence-tags.mjs';
@@ -13,7 +14,20 @@ const sidebar = JSON.parse(readFileSync(new URL('./src/generated/sidebar.json', 
 
 export default defineConfig({
   site: SITE.url,
-  trailingSlash: 'always',
+  // 'always' would 404 the API endpoints, which are posted to without a trailing
+  // slash. Content pages are directory-style and resolve either way.
+  trailingSlash: 'ignore',
+
+  // Every page is prerendered to static HTML. Only the two API routes under
+  // src/pages/api opt out, so the site itself stays a pile of files on a CDN and
+  // the assistant is the sole thing that costs anything to run.
+  output: 'static',
+  adapter: cloudflare({
+    // Makes the Cloudflare bindings and secrets available during `astro dev`,
+    // so the assistant can be developed and tested locally.
+    platformProxy: { enabled: true },
+  }),
+
   markdown: {
     remarkPlugins: [remarkMermaid],
     rehypePlugins: [rehypeEvidenceTags],

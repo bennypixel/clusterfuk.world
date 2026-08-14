@@ -1,0 +1,39 @@
+{
+  // Deploy configuration. The Astro Cloudflare adapter merges this into the
+  // generated config at dist/server/wrangler.json during `npm run build`.
+  //
+  // Secrets are NOT here and must never be. The OpenRouter key lives in
+  // `.dev.vars` locally (generated from the root .env by `npm run env`) and in
+  // Cloudflare's secret store in production:
+  //
+  //     npx wrangler secret put OPENROUTER_API_KEY
+  //
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "clusterfuk-world",
+  "compatibility_date": "2026-04-15",
+  // Astro's server runtime reaches for a few Node built-ins during rendering.
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+
+  "vars": {
+    "SITE_URL": "https://clusterfuk.world",
+    "SITE_NAME": "Cluster Headache Master Reference",
+
+    // The model that answers questions. Override per-environment, or run
+    // `npm run eval` to compare candidates before committing to one.
+    "CHAT_MODEL": "google/gemini-2.5-flash",
+    "CHAT_MODEL_FALLBACK": "meta-llama/llama-3.3-70b-instruct"
+  }
+
+  // The research-question queue. Uncomment after running the D1 setup in
+  // docs/DEPLOY.md — until then the site runs fine and questions are logged
+  // rather than stored.
+  //
+  // "d1_databases": [
+  //   {
+  //     "binding": "DB",
+  //     "database_name": "clusterfuk-questions",
+  //     "database_id": "paste-the-id-that-wrangler-prints"
+  //   }
+  // ]
+}

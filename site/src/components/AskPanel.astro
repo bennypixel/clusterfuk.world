@@ -1,0 +1,454 @@
+---
+/**
+ * AskPanel — the assistant interface.
+ *
+ * Two things distinguish this from an ordinary chat box, and both are about
+ * trust rather than features. Citations resolve to real section links, because
+ * the answer is only worth having if the reader can check it. And when the
+ * document does not contain an answer, that outcome is treated as a useful
+ * result with somewhere to go — the question gets offered to the research queue
+ * — rather than as a failure to be papered over.
+ */
+---
+
+<div class="ask" data-ask>
+  <form class="ask-form">
+    <label class="ask-label" for="ask-input">Ask the document a question</label>
+    <div class="ask-input-row">
+      <textarea
+        id="ask-input"
+        class="ask-input"
+        rows="2"
+        maxlength="800"
+        placeholder="Does oxygen work as well for chronic cluster headache as for episodic?"
+        autocomplete="off"
+      ></textarea>
+      <button type="submit" class="ask-send">Ask</button>
+    </div>
+    <p class="ask-hint">
+      Answers come only from this document — not from the internet, and not from
+      the model's own knowledge. If the answer isn't here, it will say so.
+    </p>
+  </form>
+
+  <div class="ask-starters">
+    <p>Try:</p>
+    <ul>
+      <li><button type="button">What does the evidence actually say about verapamil?</button></li>
+      <li><button type="button">Why do CGRP antibodies fail in chronic cluster headache?</button></li>
+      <li><button type="button">How do I get high-flow oxygen in Australia?</button></li>
+      <li><button type="button">What has the patient community worked out before the researchers?</button></li>
+      <li><button type="button">What does the document say is still unknown?</button></li>
+    </ul>
+  </div>
+
+  <div class="ask-thread" role="log" aria-live="polite" aria-label="Answers"></div>
+</div>
+
+<template data-ask-turn>
+  <article class="ask-turn">
+    <p class="ask-question"></p>
+    <div class="ask-answer">
+      <p class="ask-working"><span class="ask-dot"></span> Looking through the document…</p>
+      <div class="ask-body"></div>
+    </div>
+    <div class="ask-sources" hidden>
+      <h3>Where this came from</h3>
+      <ol></ol>
+    </div>
+    <div class="ask-notfound" hidden>
+      <p>
+        This isn't in the document. That's worth recording — unanswered questions
+        are what drive the next research pass.
+      </p>
+      <form class="ask-queue-form">
+        <label>
+          <span>Email, only if you'd like to be told when it's answered (optional)</span>
+          <input type="email" name="contact" placeholder="you@example.com" autocomplete="email" />
+        </label>
+        <button type="submit">Add to the research queue</button>
+      </form>
+      <p class="ask-queue-result" hidden></p>
+    </div>
+  </article>
+</template>
+
+<script>
+  const NOT_FOUND_MARKER = '[[NOT_IN_DOCUMENT]]';
+
+  type Source = { n: number; url: string; breadcrumb: string; evidenceTags: string[] };
+
+  const root = document.querySelector<HTMLElement>('[data-ask]');
+  if (root) init(root);
+
+  function init(root: HTMLElement) {
+    const form = root.querySelector<HTMLFormElement>('.ask-form')!;
+    const input = root.querySelector<HTMLTextAreaElement>('.ask-input')!;
+    const send = root.querySelector<HTMLButtonElement>('.ask-send')!;
+    const thread = root.querySelector<HTMLElement>('.ask-thread')!;
+    const template = document.querySelector<HTMLTemplateElement>('[data-ask-turn]')!;
+
+    let busy = false;
+
+    root.querySelectorAll<HTMLButtonElement>('.ask-starters button').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        input.value = btn.textContent!.trim();
+        form.requestSubmit();
+      });
+    });
+
+    // Enter submits; Shift+Enter makes a new line.
+    input.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Enter' && !ev.shiftKey) {
+        ev.preventDefault();
+        form.requestSubmit();
+      }
+    });
+
+    form.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const question = input.value.trim();
+      if (!question || busy) return;
+
+      busy = true;
+      send.disabled = true;
+      input.value = '';
+
+      const turn = template.content.cloneNode(true) as DocumentFragment;
+      const el = turn.querySelector<HTMLElement>('.ask-turn')!;
+      el.querySelector('.ask-question')!.textContent = question;
+      thread.prepend(el);
+      el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+      try {
+        await ask(question, el);
+      } catch (err) {
+        showError(el, err instanceof Error ? err.message : 'Something went wrong.');
+      } finally {
+        busy = false;
+        send.disabled = false;
+        input.focus();
+      }
+    });
+  }
+
+  async function ask(question: string, el: HTMLElement) {
+    const working = el.querySelector<HTMLElement>('.ask-working')!;
+    const body = el.querySelector<HTMLElement>('.ask-body')!;
+
+    const res = await fetch('/api/ask', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ question }),
+    });
+
+    if (!res.ok || !res.body) {
+      const detail = await res.json().catch(() => null);
+      showError(el, detail?.error ?? 'The assistant could not be reached.');
+      return;
+    }
+
+    const { marked } = await import('marked');
+    marked.setOptions({ gfm: true, breaks: false });
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    let answer = '';
+    let sources: Source[] = [];
+    let first = true;
+
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+
+      const lines = buffer.split('\n');
+      buffer = lines.pop() ?? '';
+
+      for (const line of lines) {
+        if (!line.trim()) continue;
+        let msg: any;
+        try {
+          msg = JSON.parse(line);
+        } catch {
+          continue;
+        }
+
+        if (msg.type === 'sources') {
+          sources = msg.sources ?? [];
+          if (msg.model) el.dataset.model = msg.model;
+        } else if (msg.type === 'delta') {
+          if (first) {
+            working.remove();
+            first = false;
+          }
+          answer += msg.text;
+          // Render as it streams. The marker is stripped before display; it is a
+          // signal to the interface, not something the reader should ever see.
+          body.innerHTML = renderAnswer(marked, answer.replace(NOT_FOUND_MARKER, ''), sources);
+        } else if (msg.type === 'error') {
+          showError(el, msg.message);
+        }
+      }
+    }
+
+    working.remove();
+
+    if (answer.includes(NOT_FOUND_MARKER)) {
+      setupQueueForm(el, el.querySelector('.ask-question')!.textContent ?? '');
+    }
+    if (sources.length && !answer.includes(NOT_FOUND_MARKER)) {
+      renderSources(el, sources, answer);
+    }
+  }
+
+  /** Escape HTML first, then render markdown — the model's output is text, never markup. */
+  function renderAnswer(marked: any, text: string, sources: Source[]) {
+    const escaped = text.replace(/[<>&]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' })[c]!);
+    let html = marked.parse(escaped, { async: false }) as string;
+
+    // Turn [3] into a link to the section it refers to. Citations the model
+    // invented — numbers it was never given — are left as plain text rather than
+    // linked to something arbitrary.
+    const byNumber = new Map(sources.map((s) => [s.n, s]));
+    html = html.replace(/\[(\d+)\]/g, (match, n) => {
+      const source = byNumber.get(Number(n));
+      if (!source) return match;
+      const label = source.breadcrumb.replace(/"/g, "'");
+      return `<a class="ask-cite" href="${source.url}" title="${label}">${n}</a>`;
+    });
+
+    return html;
+  }
+
+  function renderSources(el: HTMLElement, sources: Source[], answer: string) {
+    // Only list what the answer actually cited; retrieval fetches more than it uses.
+    const cited = new Set([...answer.matchAll(/\[(\d+)\]/g)].map((m) => Number(m[1])));
+    const used = sources.filter((s) => cited.has(s.n));
+    if (!used.length) return;
+
+    const wrap = el.querySelector<HTMLElement>('.ask-sources')!;
+    const list = wrap.querySelector('ol')!;
+    list.innerHTML = used
+      .map(
+        (s) =>
+          `<li value="${s.n}"><a href="${s.url}">${escapeHtml(s.breadcrumb)}</a>` +
+          (s.evidenceTags.length
+            ? ` <span class="ask-tags">${s.evidenceTags.map((t) => `<span class="evidence-tag ${tagClass(t)}">${t.toLowerCase()}</span>`).join('')}</span>`
+            : '') +
+          `</li>`
+      )
+      .join('');
+    wrap.hidden = false;
+  }
+
+  function setupQueueForm(el: HTMLElement, question: string) {
+    const wrap = el.querySelector<HTMLElement>('.ask-notfound')!;
+    const form = wrap.querySelector<HTMLFormElement>('.ask-queue-form')!;
+    const result = wrap.querySelector<HTMLElement>('.ask-queue-result')!;
+    wrap.hidden = false;
+
+    form.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const button = form.querySelector('button')!;
+      button.disabled = true;
+      button.textContent = 'Adding…';
+
+      const contact = (form.elements.namedItem('contact') as HTMLInputElement).value.trim();
+      try {
+        const res = await fetch('/api/research-question', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ question, contact: contact || undefined }),
+        });
+        const data = await res.json();
+        result.textContent = data.message ?? data.error ?? 'Thank you.';
+        result.hidden = false;
+        if (res.ok) form.hidden = true;
+        else button.disabled = false;
+      } catch {
+        result.textContent = 'That could not be sent. Please try again shortly.';
+        result.hidden = false;
+        button.disabled = false;
+      }
+      button.textContent = 'Add to the research queue';
+    });
+  }
+
+  function showError(el: HTMLElement, message: string) {
+    el.querySelector('.ask-working')?.remove();
+    const body = el.querySelector<HTMLElement>('.ask-body')!;
+    body.innerHTML = `<p class="ask-error">${escapeHtml(message)}</p>`;
+  }
+
+  const escapeHtml = (s: string) =>
+    s.replace(/[<>&"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' })[c]!);
+
+  const tagClass = (t: string) =>
+    ({
+      'PEER-REVIEWED': 'ev-peer',
+      'PREPRINT/TRIAL': 'ev-trial',
+      'OFFICIAL/POLICY': 'ev-official',
+      'CITIZEN-SCIENCE': 'ev-citizen',
+      'COMMUNITY-REPORT': 'ev-community',
+      'HISTORICAL/CULTURAL': 'ev-historical',
+    })[t] ?? 'ev-other';
+</script>
+
+<style>
+  .ask { font-family: var(--sl-font-system); margin: 1.5rem 0 0; }
+
+  .ask-label {
+    display: block;
+    font-size: 0.8rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    color: var(--sl-color-gray-2);
+    margin-bottom: 0.4rem;
+  }
+
+  .ask-input-row { display: flex; gap: 0.5rem; align-items: stretch; }
+
+  .ask-input {
+    flex: 1;
+    padding: 0.6rem 0.75rem;
+    font: inherit;
+    font-size: 0.95rem;
+    line-height: 1.5;
+    resize: vertical;
+    color: var(--sl-color-white);
+    background: var(--sl-color-black);
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: 8px;
+  }
+  .ask-input:focus-visible { outline: 2px solid var(--sl-color-accent); outline-offset: 1px; }
+
+  .ask-send {
+    padding: 0 1.25rem;
+    font: inherit;
+    font-weight: 600;
+    color: var(--sl-color-black);
+    background: var(--sl-color-accent-high);
+    border: 0;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  .ask-send:hover:not(:disabled) { filter: brightness(1.08); }
+  .ask-send:disabled { opacity: 0.5; cursor: default; }
+
+  .ask-hint { font-size: 0.78rem; color: var(--sl-color-gray-3); margin: 0.5rem 0 0; }
+
+  .ask-starters { margin-top: 1.1rem; font-size: 0.82rem; }
+  .ask-starters p { color: var(--sl-color-gray-3); margin: 0 0 0.4rem; }
+  .ask-starters ul { display: flex; flex-wrap: wrap; gap: 0.4rem; list-style: none; margin: 0; padding: 0; }
+  .ask-starters button {
+    font: inherit;
+    font-size: 0.8rem;
+    text-align: start;
+    padding: 0.32rem 0.7rem;
+    color: var(--sl-color-gray-2);
+    background: var(--ch-surface);
+    border: 1px solid var(--ch-rule);
+    border-radius: 999px;
+    cursor: pointer;
+  }
+  .ask-starters button:hover { color: var(--sl-color-white); border-color: var(--sl-color-accent); }
+
+  .ask-turn {
+    margin-top: 1.75rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--ch-rule);
+  }
+  .ask-question {
+    font-weight: 600;
+    font-size: 1rem;
+    color: var(--sl-color-white);
+    margin: 0 0 0.85rem;
+  }
+  .ask-question::before { content: '“'; opacity: 0.4; }
+  .ask-question::after { content: '”'; opacity: 0.4; }
+
+  .ask-body { font-size: 0.95rem; line-height: 1.68; }
+  .ask-body :is(p, ul, ol) { margin: 0 0 0.85rem; }
+  .ask-body table { width: 100%; font-size: 0.85rem; border-collapse: collapse; }
+  .ask-body :is(th, td) { border: 1px solid var(--ch-rule); padding: 0.4rem 0.55rem; text-align: start; }
+
+  .ask-working { display: flex; align-items: center; gap: 0.5rem; color: var(--sl-color-gray-3); font-size: 0.9rem; }
+  .ask-dot {
+    width: 0.5rem; height: 0.5rem; border-radius: 50%;
+    background: var(--sl-color-accent-high);
+    animation: ask-pulse 1.1s ease-in-out infinite;
+  }
+  @keyframes ask-pulse { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .ask-dot { animation: none; opacity: 0.8; } }
+
+  .ask-cite {
+    display: inline-block;
+    font-size: 0.7em;
+    font-weight: 600;
+    vertical-align: super;
+    line-height: 1;
+    padding: 0.1em 0.3em;
+    margin-inline-start: 0.1em;
+    text-decoration: none;
+    color: var(--sl-color-accent-high);
+    background: var(--sl-color-accent-low);
+    border-radius: 3px;
+  }
+  .ask-cite:hover { color: var(--sl-color-white); background: var(--sl-color-accent); }
+
+  .ask-sources { margin-top: 1.1rem; font-size: 0.82rem; }
+  .ask-sources h3 {
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--sl-color-gray-3);
+    margin: 0 0 0.5rem;
+  }
+  .ask-sources ol { margin: 0; padding-inline-start: 1.4rem; }
+  .ask-sources li { margin-bottom: 0.45rem; }
+  .ask-tags { display: inline-flex; gap: 0.25rem; margin-inline-start: 0.35rem; }
+
+  .ask-notfound {
+    margin-top: 1.1rem;
+    padding: 0.9rem 1rem;
+    font-size: 0.85rem;
+    background: var(--ch-surface);
+    border: 1px solid var(--ch-rule);
+    border-radius: 8px;
+  }
+  .ask-notfound p { margin: 0 0 0.75rem; color: var(--sl-color-gray-2); }
+  .ask-queue-form { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: end; }
+  .ask-queue-form label { display: flex; flex-direction: column; gap: 0.25rem; flex: 1 1 16rem; }
+  .ask-queue-form span { font-size: 0.75rem; color: var(--sl-color-gray-3); }
+  .ask-queue-form input {
+    padding: 0.45rem 0.6rem;
+    font: inherit;
+    font-size: 0.85rem;
+    color: var(--sl-color-white);
+    background: var(--sl-color-black);
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: 6px;
+  }
+  .ask-queue-form button {
+    padding: 0.45rem 0.9rem;
+    font: inherit;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--sl-color-white);
+    background: var(--sl-color-gray-6);
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  .ask-queue-form button:hover:not(:disabled) { border-color: var(--sl-color-accent); }
+  .ask-queue-result { margin: 0.6rem 0 0; color: var(--sl-color-accent-high); }
+
+  .ask-error { color: hsl(2 62% 62%); }
+
+  @media (max-width: 40rem) {
+    .ask-input-row { flex-direction: column; }
+    .ask-send { padding: 0.6rem; }
+  }
+</style>

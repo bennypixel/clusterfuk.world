@@ -8,23 +8,31 @@
     "content": "node scripts/build-content.mjs",
     "chunks": "node scripts/build-chunks.mjs",
     "graph": "node scripts/build-graph.mjs",
-    "prepare:all": "npm run content && npm run chunks && npm run graph",
+    "env": "node scripts/sync-env.mjs",
+    "prepare:all": "npm run content && npm run chunks && npm run graph && npm run env",
     "dev": "npm run prepare:all && astro dev",
-    "build": "npm run prepare:all && astro build",
+    "build": "npm run prepare:all && astro build && npm run exports",
     "preview": "astro preview",
     "exports": "node scripts/build-exports.mjs",
+    "retrieval": "node --experimental-strip-types scripts/test-retrieval.mts",
+    "eval": "node --experimental-strip-types scripts/eval-models.mts",
+    "queue": "node scripts/export-queue.mjs",
+    "deploy": "npm run build && wrangler deploy",
     "astro": "astro"
   },
   "dependencies": {
-    "@astrojs/starlight": "^0.36.0",
-    "astro": "^5.16.0",
+    "@astrojs/cloudflare": "^14.2.1",
+    "@astrojs/starlight": "^0.41.7",
+    "astro": "^7.2.0",
     "cytoscape": "^3.34.1",
     "cytoscape-fcose": "^2.2.0",
+    "marked": "^18.0.9",
     "mermaid": "^11.16.1",
     "sharp": "^0.34.0",
     "unist-util-visit": "^5.1.0"
   },
   "devDependencies": {
-    "github-slugger": "^2.0.0"
+    "github-slugger": "^2.0.0",
+    "puppeteer-core": "^25.7.0"
   }
 }
