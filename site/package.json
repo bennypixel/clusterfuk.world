@@ -1,0 +1,28 @@
+{
+  "name": "clusterfuk-world",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Cluster Headache: The Master Reference — searchable knowledge repository",
+  "scripts": {
+    "content": "node scripts/build-content.mjs",
+    "chunks": "node scripts/build-chunks.mjs",
+    "graph": "node scripts/build-graph.mjs",
+    "prepare:all": "npm run content && npm run chunks && npm run graph",
+    "dev": "npm run prepare:all && astro dev",
+    "build": "npm run prepare:all && astro build",
+    "preview": "astro preview",
+    "exports": "node scripts/build-exports.mjs",
+    "astro": "astro"
+  },
+  "dependencies": {
+    "@astrojs/starlight": "^0.36.0",
+    "astro": "^5.16.0",
+    "mermaid": "^11.16.1",
+    "sharp": "^0.34.0",
+    "unist-util-visit": "^5.1.0"
+  },
+  "devDependencies": {
+    "github-slugger": "^2.0.0"
+  }
+}

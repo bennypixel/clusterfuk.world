@@ -1,0 +1,225 @@
+/*
+ * Theme for the Cluster Headache Master Reference.
+ *
+ * Two constraints shape this palette. First, photophobia is a documented symptom
+ * of the condition this document is about, and the document itself notes attacks
+ * peak around 2 a.m. — so neither theme uses maximum contrast: light is a warm
+ * off-white rather than pure white, dark is a deep slate rather than black.
+ * Second, this is long-form reference prose, so the reading column, line height
+ * and table density are tuned for sustained reading rather than for scanning.
+ */
+
+:root {
+  --sl-font: 'Iowan Old Style', 'Palatino Linotype', 'Source Serif 4', Georgia, serif;
+  --sl-font-system: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+
+  --ch-accent-h: 186;
+  --sl-content-width: 50rem;
+}
+
+/* ---------------------------------------------------------------- dark (default for `auto` at night) */
+:root[data-theme='dark'] {
+  --sl-color-accent-low: hsl(var(--ch-accent-h) 40% 16%);
+  --sl-color-accent: hsl(var(--ch-accent-h) 52% 40%);
+  --sl-color-accent-high: hsl(var(--ch-accent-h) 62% 76%);
+
+  --sl-color-white: hsl(210 18% 93%);
+  --sl-color-gray-1: hsl(210 16% 88%);
+  --sl-color-gray-2: hsl(210 12% 78%);
+  --sl-color-gray-3: hsl(210 10% 60%);
+  --sl-color-gray-4: hsl(212 10% 40%);
+  --sl-color-gray-5: hsl(214 12% 26%);
+  --sl-color-gray-6: hsl(215 14% 18%);
+  --sl-color-black: hsl(216 18% 11%);
+
+  --ch-surface: hsl(215 16% 15%);
+  --ch-rule: hsl(214 12% 26%);
+}
+
+/* ---------------------------------------------------------------- light */
+:root[data-theme='light'] {
+  --sl-color-accent-low: hsl(var(--ch-accent-h) 44% 90%);
+  --sl-color-accent: hsl(var(--ch-accent-h) 58% 32%);
+  --sl-color-accent-high: hsl(var(--ch-accent-h) 62% 22%);
+
+  --sl-color-white: hsl(40 20% 99%);
+  --sl-color-gray-1: hsl(215 20% 16%);
+  --sl-color-gray-2: hsl(215 14% 30%);
+  --sl-color-gray-3: hsl(215 10% 46%);
+  --sl-color-gray-4: hsl(215 12% 62%);
+  --sl-color-gray-5: hsl(40 14% 88%);
+  --sl-color-gray-6: hsl(40 22% 94%);
+  --sl-color-gray-7: hsl(40 26% 97%);
+  --sl-color-black: hsl(40 30% 98%);
+
+  --ch-surface: hsl(40 24% 96%);
+  --ch-rule: hsl(40 14% 86%);
+}
+
+/* ------------------------------------------------------------- typography */
+
+.sl-markdown-content {
+  font-size: 1.0625rem;
+  line-height: 1.72;
+  text-wrap: pretty;
+}
+
+.sl-markdown-content h2,
+.sl-markdown-content h3,
+.sl-markdown-content h4 {
+  font-family: var(--sl-font-system);
+  letter-spacing: -0.012em;
+  text-wrap: balance;
+}
+
+.sl-markdown-content h2 {
+  padding-top: 0.4em;
+  border-top: 1px solid var(--ch-rule);
+}
+
+.sl-markdown-content :is(h2, h3, h4) > a {
+  color: inherit;
+}
+
+/* Editor's notes and framing asides read as apparatus, not argument. */
+.sl-markdown-content blockquote {
+  border-inline-start: 3px solid var(--sl-color-accent);
+  background: var(--ch-surface);
+  padding: 0.2rem 1.1rem;
+  border-radius: 0 4px 4px 0;
+  font-style: normal;
+}
+
+/* -------------------------------------------------------------- evidence pills */
+
+.evidence-tag {
+  display: inline-block;
+  font-family: var(--sl-font-system);
+  font-size: 0.68em;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  padding: 0.14em 0.5em;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  white-space: nowrap;
+  vertical-align: 0.08em;
+  cursor: help;
+}
+
+/* Hue carries the meaning, but weight and border vary too, so the scale still
+   reads for colour-blind users and in greyscale print. */
+.ev-peer        { background: hsl(162 44% 88%); color: hsl(162 62% 20%); border-color: hsl(162 40% 70%); }
+.ev-trial       { background: hsl(210 52% 90%); color: hsl(210 66% 26%); border-color: hsl(210 46% 72%); }
+.ev-official    { background: hsl(255 44% 91%); color: hsl(255 50% 32%); border-color: hsl(255 38% 76%); }
+.ev-citizen     { background: hsl(42 78% 87%);  color: hsl(30 76% 26%);  border-color: hsl(40 62% 68%); }
+.ev-community   { background: hsl(18 74% 90%);  color: hsl(14 66% 32%);  border-color: hsl(18 60% 74%); }
+.ev-historical  { background: hsl(215 14% 89%); color: hsl(215 20% 32%); border-color: hsl(215 12% 74%); font-weight: 500; }
+.ev-other       { background: var(--ch-surface); color: var(--sl-color-gray-2); border-color: var(--ch-rule); }
+
+:root[data-theme='dark'] .ev-peer       { background: hsl(162 40% 15%); color: hsl(162 52% 72%); border-color: hsl(162 34% 28%); }
+:root[data-theme='dark'] .ev-trial      { background: hsl(210 44% 17%); color: hsl(210 62% 76%); border-color: hsl(210 38% 30%); }
+:root[data-theme='dark'] .ev-official   { background: hsl(255 34% 20%); color: hsl(255 58% 82%); border-color: hsl(255 30% 34%); }
+:root[data-theme='dark'] .ev-citizen    { background: hsl(38 46% 17%);  color: hsl(42 74% 70%);  border-color: hsl(38 38% 30%); }
+:root[data-theme='dark'] .ev-community  { background: hsl(16 44% 18%);  color: hsl(20 72% 74%);  border-color: hsl(16 38% 32%); }
+:root[data-theme='dark'] .ev-historical { background: hsl(215 12% 22%); color: hsl(215 14% 72%); border-color: hsl(215 10% 34%); }
+
+/* A tag that was backticked in the source loses its code-span box. */
+.evidence-tag-wrap { font-family: inherit; background: none; border: 0; padding: 0; }
+
+/* --------------------------------------------------------------- footnotes */
+
+/* Reference markers generated from the document's [^n] footnotes. */
+.sl-markdown-content a[href*='#ref-'] {
+  font-size: 0.72em;
+  vertical-align: super;
+  line-height: 0;
+  padding: 0 0.12em;
+  text-decoration: none;
+  font-variant-numeric: tabular-nums;
+}
+.sl-markdown-content a[href*='#ref-']::before { content: '['; opacity: 0.55; }
+.sl-markdown-content a[href*='#ref-']::after  { content: ']'; opacity: 0.55; }
+
+/* Highlight a reference entry when a footnote link lands on it. */
+.sl-markdown-content li:target,
+.sl-markdown-content span[id^='ref-']:target {
+  scroll-margin-top: 6rem;
+}
+.sl-markdown-content li:has(> span[id^='ref-']:target) {
+  background: var(--sl-color-accent-low);
+  border-radius: 4px;
+  box-shadow: 0 0 0 0.4rem var(--sl-color-accent-low);
+}
+
+/* ------------------------------------------------------------------ tables */
+
+/* The document leans hard on comparison tables; they need to stay readable and
+   must scroll inside themselves rather than pushing the page sideways. */
+.sl-markdown-content table {
+  font-size: 0.9rem;
+  font-family: var(--sl-font-system);
+  line-height: 1.5;
+  border-collapse: collapse;
+  width: 100%;
+}
+.sl-markdown-content table :is(th, td) {
+  padding: 0.5rem 0.7rem;
+  border: 1px solid var(--ch-rule);
+  vertical-align: top;
+}
+.sl-markdown-content table th {
+  background: var(--ch-surface);
+  text-align: start;
+  font-weight: 650;
+}
+.sl-markdown-content table tr:nth-child(even) td {
+  background: color-mix(in srgb, var(--ch-surface) 45%, transparent);
+}
+
+/* ---------------------------------------------------------------- diagrams */
+
+.mermaid-figure {
+  margin: 1.75rem 0;
+  padding: 1rem;
+  background: var(--ch-surface);
+  border: 1px solid var(--ch-rule);
+  border-radius: 8px;
+  overflow-x: auto;
+}
+.mermaid-diagram svg { max-width: 100%; height: auto; display: block; margin: 0 auto; }
+.mermaid-diagram noscript pre { font-size: 0.8rem; white-space: pre-wrap; }
+
+/* ------------------------------------------------------------ site chrome */
+
+.ch-notice {
+  font-family: var(--sl-font-system);
+  font-size: 0.8125rem;
+  line-height: 1.6;
+  color: var(--sl-color-gray-3);
+  border-top: 1px solid var(--ch-rule);
+  margin-top: 3rem;
+  padding-top: 1rem;
+}
+.ch-notice strong { color: var(--sl-color-gray-2); font-weight: 600; }
+.ch-notice a { color: var(--sl-color-gray-2); }
+
+/* A quiet standing line in the page header area, present on every page. */
+.ch-standing-notice {
+  font-family: var(--sl-font-system);
+  font-size: 0.78rem;
+  color: var(--sl-color-gray-3);
+  background: var(--ch-surface);
+  border: 1px solid var(--ch-rule);
+  border-radius: 6px;
+  padding: 0.45rem 0.75rem;
+  margin-bottom: 1.5rem;
+  display: flex;
+  gap: 0.5rem;
+  align-items: baseline;
+}
+.ch-standing-notice a { color: var(--sl-color-accent-high); }
+
+@media print {
+  .ch-standing-notice, .ch-notice { border-color: #ccc; color: #444; }
+}

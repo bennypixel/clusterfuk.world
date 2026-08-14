@@ -1,0 +1,24 @@
+---
+import Default from '@astrojs/starlight/components/Footer.astro';
+
+// The standing notice appears on every page. It is deliberately quiet — grey,
+// small, below the content — because a warning that shouts on every page stops
+// being read after the second visit. It is never absent, and it always links to
+// the full notice.
+---
+
+<Default><slot /></Default>
+
+<div class="ch-notice">
+  <p>
+    <strong>This is not medical advice.</strong> It is an independent, privately
+    maintained research summary that is revised continuously and may contain
+    errors, omissions or findings since superseded. Treatment decisions belong
+    with a qualified clinician who knows your history.
+    <a href="/disclaimer/">Read the full notice</a>.
+  </p>
+  <p>
+    If you are in crisis, please stop reading and reach someone now — the
+    <a href="/disclaimer/#if-you-are-in-crisis">crisis lines are listed here</a>.
+  </p>
+</div>

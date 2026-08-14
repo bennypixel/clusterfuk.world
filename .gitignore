@@ -1,0 +1,33 @@
+# dependencies
+node_modules/
+
+# astro
+site/.astro/
+site/dist/
+.vercel/
+.netlify/
+.wrangler/
+
+# Generated from the master document by `npm run build`. Hand-written pages live
+# in site/content-static/ and are copied in during the build, so this whole
+# directory is disposable.
+site/src/content/docs/
+site/src/generated/
+site/public/downloads/
+site/public/search/
+
+# Working files. The repo is public; these stay local.
+# The master reference itself IS published — it is the point of the site.
+research-prompts/
+unedited-chapters/
+
+# environment — never commit a real key
+.env
+.env.*
+!.env.example
+.dev.vars
+
+# os / editor
+.DS_Store
+Thumbs.db
+*.log
