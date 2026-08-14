@@ -18,6 +18,8 @@
   "dependencies": {
     "@astrojs/starlight": "^0.36.0",
     "astro": "^5.16.0",
+    "cytoscape": "^3.34.1",
+    "cytoscape-fcose": "^2.2.0",
     "mermaid": "^11.16.1",
     "sharp": "^0.34.0",
     "unist-util-visit": "^5.1.0"

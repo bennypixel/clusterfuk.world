@@ -1,0 +1,597 @@
+---
+/**
+ * KnowledgeGraph — an explorable map of the document.
+ *
+ * The default view shows only the stated relations: the fifty-odd claims the
+ * document actually argues, drawn as labelled arrows. That is a legible graph.
+ * Measured co-occurrence is available behind a toggle, because it is genuinely
+ * informative — it shows which subjects the document keeps discussing together —
+ * but as a default it produces a hairball in which everything touches everything.
+ *
+ * Every node and edge is a route into the text. Selecting one lists the passages
+ * it came from, so the graph works as a navigation surface rather than only as a
+ * picture.
+ */
+---
+
+<div class="kg" data-kg>
+  <div class="kg-toolbar">
+    <div class="kg-search-wrap">
+      <input
+        type="search"
+        class="kg-search"
+        placeholder="Find something — verapamil, PACAP, Australia…"
+        aria-label="Search the graph"
+        autocomplete="off"
+      />
+      <ul class="kg-suggest" role="listbox" hidden></ul>
+    </div>
+
+    <div class="kg-controls">
+      <label class="kg-toggle">
+        <input type="checkbox" class="kg-cooc" />
+        <span>Show measured co-occurrence</span>
+      </label>
+      <button type="button" class="kg-reset">Reset view</button>
+    </div>
+  </div>
+
+  <div class="kg-types" role="group" aria-label="Filter by kind"></div>
+
+  <div class="kg-stage">
+    <div class="kg-canvas" role="application" aria-label="Knowledge graph. Use the search box and the list of nodes below as an accessible alternative."></div>
+    <aside class="kg-panel" aria-live="polite">
+      <div class="kg-panel-empty">
+        <h3>The document, as a map</h3>
+        <p>
+          Arrows are claims the document makes. Circle size is how much of the
+          document is spent on that subject.
+        </p>
+        <p>Select anything to see what it says and where.</p>
+      </div>
+      <div class="kg-panel-body" hidden></div>
+    </aside>
+  </div>
+
+  <p class="kg-status" role="status"></p>
+
+  <details class="kg-fallback">
+    <summary>Browse as a list instead</summary>
+    <div class="kg-list"></div>
+  </details>
+</div>
+
+<script>
+  import cytoscape from 'cytoscape';
+  import fcose from 'cytoscape-fcose';
+
+  cytoscape.use(fcose);
+
+  type Node = {
+    id: string; label: string; type: string; typeLabel: string; colour: string;
+    mentions: number; passages: number; parts: string[];
+    evidenceTags: Record<string, number>;
+    links: { url: string; breadcrumb: string; part: string; weight: number; evidenceTags: string[] }[];
+  };
+  type Edge = {
+    source: string; target: string; label: string | null; claim: string;
+    kind: 'stated' | 'cooccurrence'; weight: number; lift?: number;
+    passages: { url: string; breadcrumb: string }[];
+  };
+
+  const root = document.querySelector<HTMLElement>('[data-kg]');
+  if (root) init(root);
+
+  async function init(root: HTMLElement) {
+    const status = root.querySelector<HTMLElement>('.kg-status')!;
+    status.textContent = 'Loading the map…';
+
+    let data: { nodes: Node[]; edges: Edge[]; types: Record<string, { label: string; colour: string }> };
+    try {
+      data = await (await fetch('/search/graph.json')).json();
+    } catch {
+      status.textContent = 'The graph could not be loaded. The document itself is unaffected — use search or the contents list.';
+      return;
+    }
+
+    const nodeById = new Map(data.nodes.map((n) => [n.id, n]));
+    const activeTypes = new Set(Object.keys(data.types));
+    let showCooc = false;
+
+    /* ------------------------------------------------------------ type filters */
+
+    const typesEl = root.querySelector<HTMLElement>('.kg-types')!;
+    const counts: Record<string, number> = {};
+    for (const n of data.nodes) counts[n.type] = (counts[n.type] || 0) + 1;
+
+    for (const [type, meta] of Object.entries(data.types)) {
+      if (!counts[type]) continue;
+      const label = document.createElement('label');
+      label.className = 'kg-type';
+      label.style.setProperty('--kg-type-colour', meta.colour);
+      label.innerHTML =
+        `<input type="checkbox" checked data-type="${type}" />` +
+        `<span class="kg-swatch" aria-hidden="true"></span>` +
+        `<span>${meta.label}</span><span class="kg-count">${counts[type]}</span>`;
+      label.querySelector('input')!.addEventListener('change', (ev) => {
+        const cb = ev.target as HTMLInputElement;
+        cb.checked ? activeTypes.add(type) : activeTypes.delete(type);
+        applyFilters();
+      });
+      typesEl.append(label);
+    }
+
+    /* -------------------------------------------------------------------- graph */
+
+    const scale = (n: number) => 16 + Math.sqrt(n) * 4.4;
+
+    const cy = cytoscape({
+      container: root.querySelector<HTMLElement>('.kg-canvas')!,
+      elements: [
+        ...data.nodes.map((n) => ({
+          data: { id: n.id, label: n.label, type: n.type, size: scale(n.passages), colour: n.colour },
+        })),
+        ...data.edges.map((e, i) => ({
+          data: {
+            id: `e${i}`,
+            source: e.source,
+            target: e.target,
+            label: e.label ?? '',
+            kind: e.kind,
+            idx: i,
+            width: e.kind === 'stated' ? 2 : Math.min(4, 0.7 + e.weight * 0.12),
+          },
+        })),
+      ],
+      style: [
+        {
+          selector: 'node',
+          style: {
+            'background-color': 'data(colour)',
+            width: 'data(size)',
+            height: 'data(size)',
+            label: 'data(label)',
+            'font-size': 11,
+            'font-family': 'ui-sans-serif, system-ui, sans-serif',
+            color: 'var(--kg-text)',
+            'text-valign': 'bottom',
+            'text-margin-y': 4,
+            'text-max-width': '120px',
+            'text-wrap': 'ellipsis',
+            'border-width': 1.5,
+            'border-color': 'var(--kg-bg)',
+            'transition-property': 'opacity',
+            'transition-duration': 150,
+          },
+        },
+        {
+          selector: 'edge',
+          style: {
+            width: 'data(width)',
+            'line-color': 'var(--kg-edge)',
+            'target-arrow-color': 'var(--kg-edge)',
+            'curve-style': 'bezier',
+            opacity: 0.5,
+          },
+        },
+        {
+          selector: 'edge[kind = "stated"]',
+          style: {
+            'target-arrow-shape': 'triangle',
+            'arrow-scale': 0.85,
+            'line-color': 'var(--kg-edge-stated)',
+            'target-arrow-color': 'var(--kg-edge-stated)',
+            opacity: 0.75,
+          },
+        },
+        { selector: 'edge[kind = "cooccurrence"]', style: { 'line-style': 'dotted' } },
+        { selector: '.kg-dim', style: { opacity: 0.07, 'text-opacity': 0 } },
+        {
+          selector: '.kg-focus',
+          style: { 'border-width': 3, 'border-color': 'var(--kg-focus)', 'font-weight': 'bold', 'z-index': 10 },
+        },
+        {
+          selector: 'edge.kg-focus',
+          style: {
+            'line-color': 'var(--kg-focus)',
+            'target-arrow-color': 'var(--kg-focus)',
+            opacity: 1,
+            width: 3,
+            label: 'data(label)',
+            'font-size': 10,
+            color: 'var(--kg-text)',
+            'text-background-color': 'var(--kg-bg)',
+            'text-background-opacity': 0.9,
+            'text-background-padding': '2px',
+          },
+        },
+      ],
+      layout: { name: 'preset' },
+      wheelSensitivity: 0.25,
+      minZoom: 0.2,
+      maxZoom: 3,
+    });
+
+    const relayout = () => {
+      cy.layout({
+        name: 'fcose',
+        animate: false,
+        quality: 'proof',
+        nodeSeparation: 110,
+        idealEdgeLength: (e: any) => (e.data('kind') === 'stated' ? 110 : 170),
+        nodeRepulsion: 9000,
+        padding: 30,
+      } as any).run();
+    };
+
+    /* ------------------------------------------------------------------ filters */
+
+    function applyFilters() {
+      cy.batch(() => {
+        cy.nodes().forEach((n) => {
+          n.style('display', activeTypes.has(n.data('type')) ? 'element' : 'none');
+        });
+        cy.edges().forEach((e) => {
+          const visibleKind = e.data('kind') === 'stated' || showCooc;
+          const endsVisible =
+            activeTypes.has(e.source().data('type')) && activeTypes.has(e.target().data('type'));
+          e.style('display', visibleKind && endsVisible ? 'element' : 'none');
+        });
+        // Hide nodes left with nothing to connect to, so the periphery does not
+        // fill with floating dots.
+        cy.nodes(':visible').forEach((n) => {
+          const connected = n.connectedEdges().filter((e) => e.style('display') === 'element');
+          if (!connected.length) n.style('display', 'none');
+        });
+      });
+      relayout();
+      report();
+    }
+
+    function report() {
+      const n = cy.nodes().filter((x) => x.style('display') === 'element').length;
+      const e = cy.edges().filter((x) => x.style('display') === 'element').length;
+      status.textContent =
+        `Showing ${n} subjects and ${e} connections. ` +
+        (showCooc
+          ? 'Dotted lines are measured co-occurrence — the document discusses those two together, which is not the same as a claim about them.'
+          : 'Solid arrows are claims the document makes. Turn on co-occurrence to also see what it keeps discussing together.');
+    }
+
+    /* ----------------------------------------------------------- selection panel */
+
+    const panel = root.querySelector<HTMLElement>('.kg-panel-body')!;
+    const empty = root.querySelector<HTMLElement>('.kg-panel-empty')!;
+    const esc = (s: string) =>
+      s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+
+    function showNode(id: string) {
+      const n = nodeById.get(id);
+      if (!n) return;
+      const tags = Object.entries(n.evidenceTags);
+      panel.innerHTML = `
+        <p class="kg-kind" style="--kg-type-colour:${n.colour}"><span class="kg-swatch"></span>${esc(n.typeLabel)}</p>
+        <h3>${esc(n.label)}</h3>
+        <p class="kg-meta">Discussed in <strong>${n.passages}</strong> passages across ${n.parts.length} part${n.parts.length === 1 ? '' : 's'}.</p>
+        ${tags.length ? `<p class="kg-tags">${tags.map(([t, c]) => `<span class="evidence-tag ${tagClass(t)}">${tagLabel(t)} ${c}</span>`).join('')}</p>` : ''}
+        <h4>Where it comes up</h4>
+        <ul class="kg-links">
+          ${n.links.map((l) => `<li><a href="${esc(l.url)}">${esc(l.breadcrumb)}</a></li>`).join('')}
+        </ul>`;
+      empty.hidden = true;
+      panel.hidden = false;
+    }
+
+    function showEdge(idx: number) {
+      const e = data.edges[idx];
+      if (!e) return;
+      const a = nodeById.get(e.source)!;
+      const b = nodeById.get(e.target)!;
+      panel.innerHTML = `
+        <p class="kg-kind">${e.kind === 'stated' ? 'Stated in the document' : 'Measured co-occurrence'}</p>
+        <h3>${esc(a.label)} <span class="kg-arrow">${e.label ? esc(e.label) : 'appears with'}</span> ${esc(b.label)}</h3>
+        <p class="kg-claim">${esc(e.claim)}</p>
+        ${e.kind === 'cooccurrence' ? '<p class="kg-caveat">This is a measured pattern, not a claim. The document discusses these together; it does not necessarily connect them.</p>' : ''}
+        <h4>Passages</h4>
+        <ul class="kg-links">
+          ${e.passages.map((p) => `<li><a href="${esc(p.url)}">${esc(p.breadcrumb)}</a></li>`).join('')}
+        </ul>`;
+      empty.hidden = true;
+      panel.hidden = false;
+    }
+
+    const tagClass = (t: string) =>
+      ({ 'PEER-REVIEWED': 'ev-peer', 'PREPRINT/TRIAL': 'ev-trial', 'OFFICIAL/POLICY': 'ev-official',
+         'CITIZEN-SCIENCE': 'ev-citizen', 'COMMUNITY-REPORT': 'ev-community',
+         'HISTORICAL/CULTURAL': 'ev-historical' })[t] ?? 'ev-other';
+    const tagLabel = (t: string) => t.toLowerCase().replace('/', ' / ');
+
+    function focusOn(id: string) {
+      const node = cy.getElementById(id);
+      if (!node.length) return;
+      const hood = node.closedNeighborhood();
+      cy.batch(() => {
+        cy.elements().addClass('kg-dim').removeClass('kg-focus');
+        hood.removeClass('kg-dim');
+        node.addClass('kg-focus');
+        hood.edges().addClass('kg-focus');
+      });
+      cy.animate({ center: { eles: hood }, zoom: Math.min(1.4, cy.zoom() * 1.2) }, { duration: 250 });
+      showNode(id);
+    }
+
+    function clearFocus() {
+      cy.elements().removeClass('kg-dim kg-focus');
+      panel.hidden = true;
+      empty.hidden = false;
+    }
+
+    cy.on('tap', 'node', (ev) => focusOn(ev.target.id()));
+    cy.on('tap', 'edge', (ev) => {
+      const edge = ev.target;
+      cy.batch(() => {
+        cy.elements().addClass('kg-dim').removeClass('kg-focus');
+        edge.removeClass('kg-dim').addClass('kg-focus');
+        edge.connectedNodes().removeClass('kg-dim').addClass('kg-focus');
+      });
+      showEdge(edge.data('idx'));
+    });
+    cy.on('tap', (ev) => { if (ev.target === cy) clearFocus(); });
+
+    /* -------------------------------------------------------------------- search */
+
+    const search = root.querySelector<HTMLInputElement>('.kg-search')!;
+    const suggest = root.querySelector<HTMLUListElement>('.kg-suggest')!;
+
+    search.addEventListener('input', () => {
+      const q = search.value.trim().toLowerCase();
+      if (q.length < 2) { suggest.hidden = true; return; }
+      const hits = data.nodes
+        .filter((n) => n.label.toLowerCase().includes(q))
+        .sort((a, b) => b.passages - a.passages)
+        .slice(0, 8);
+      suggest.innerHTML = hits
+        .map((n) => `<li><button type="button" data-id="${n.id}">${esc(n.label)} <span>${n.passages}</span></button></li>`)
+        .join('');
+      suggest.hidden = !hits.length;
+    });
+
+    suggest.addEventListener('click', (ev) => {
+      const btn = (ev.target as HTMLElement).closest<HTMLButtonElement>('button[data-id]');
+      if (!btn) return;
+      focusOn(btn.dataset.id!);
+      suggest.hidden = true;
+      search.value = '';
+    });
+
+    search.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Escape') { suggest.hidden = true; search.value = ''; }
+      if (ev.key === 'Enter') {
+        const first = suggest.querySelector<HTMLButtonElement>('button[data-id]');
+        if (first) { focusOn(first.dataset.id!); suggest.hidden = true; search.value = ''; }
+      }
+    });
+
+    root.querySelector<HTMLInputElement>('.kg-cooc')!.addEventListener('change', (ev) => {
+      showCooc = (ev.target as HTMLInputElement).checked;
+      applyFilters();
+    });
+
+    root.querySelector<HTMLButtonElement>('.kg-reset')!.addEventListener('click', () => {
+      clearFocus();
+      cy.animate({ fit: { eles: cy.elements(':visible'), padding: 30 } }, { duration: 250 });
+    });
+
+    /* ---------------------------------------------- accessible list alternative */
+
+    const list = root.querySelector<HTMLElement>('.kg-list')!;
+    const byType: Record<string, Node[]> = {};
+    for (const n of data.nodes) (byType[n.type] ||= []).push(n);
+    list.innerHTML = Object.entries(byType)
+      .map(([type, ns]) => `
+        <h3>${esc(data.types[type]?.label ?? type)}</h3>
+        <ul>${ns.sort((a, b) => b.passages - a.passages)
+          .map((n) => `<li><a href="${esc(n.links[0]?.url ?? '/contents/')}">${esc(n.label)}</a> <span class="kg-count">${n.passages}</span></li>`)
+          .join('')}</ul>`)
+      .join('');
+
+    applyFilters();
+    cy.fit(cy.elements(':visible'), 30);
+  }
+</script>
+
+<style>
+  .kg {
+    --kg-bg: var(--sl-color-black);
+    --kg-text: var(--sl-color-gray-2);
+    --kg-edge: var(--sl-color-gray-4);
+    --kg-edge-stated: var(--sl-color-accent);
+    --kg-focus: var(--sl-color-accent-high);
+    margin: 1.5rem 0 0;
+    font-family: var(--sl-font-system);
+  }
+
+  .kg-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 0.75rem;
+  }
+
+  .kg-search-wrap { position: relative; flex: 1 1 18rem; }
+
+  .kg-search {
+    width: 100%;
+    padding: 0.5rem 0.75rem;
+    font: inherit;
+    font-size: 0.9rem;
+    color: var(--sl-color-white);
+    background: var(--sl-color-black);
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: 6px;
+  }
+  .kg-search:focus-visible { outline: 2px solid var(--sl-color-accent); outline-offset: 1px; }
+
+  .kg-suggest {
+    position: absolute;
+    inset-inline: 0;
+    top: calc(100% + 4px);
+    z-index: 20;
+    margin: 0;
+    padding: 0.25rem;
+    list-style: none;
+    background: var(--sl-color-black);
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: 6px;
+    box-shadow: 0 8px 24px rgb(0 0 0 / 0.28);
+  }
+  .kg-suggest button {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    width: 100%;
+    padding: 0.4rem 0.55rem;
+    font: inherit;
+    font-size: 0.85rem;
+    text-align: start;
+    color: var(--sl-color-white);
+    background: none;
+    border: 0;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+  .kg-suggest button:hover, .kg-suggest button:focus-visible { background: var(--sl-color-gray-6); }
+  .kg-suggest span { color: var(--sl-color-gray-3); font-variant-numeric: tabular-nums; }
+
+  .kg-controls { display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap; }
+
+  .kg-toggle, .kg-type {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.8rem;
+    color: var(--sl-color-gray-2);
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .kg-reset {
+    font: inherit;
+    font-size: 0.8rem;
+    padding: 0.35rem 0.7rem;
+    color: var(--sl-color-gray-2);
+    background: var(--sl-color-gray-6);
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  .kg-reset:hover { color: var(--sl-color-white); }
+
+  .kg-types {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 0.9rem;
+    padding: 0.6rem 0.75rem;
+    margin-bottom: 0.75rem;
+    background: var(--ch-surface);
+    border: 1px solid var(--ch-rule);
+    border-radius: 6px;
+  }
+
+  .kg-swatch {
+    width: 0.7rem;
+    height: 0.7rem;
+    border-radius: 50%;
+    background: var(--kg-type-colour, var(--sl-color-gray-3));
+    flex: none;
+  }
+  .kg-count { color: var(--sl-color-gray-4); font-variant-numeric: tabular-nums; font-size: 0.9em; }
+
+  .kg-stage {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 20rem;
+    gap: 1rem;
+    align-items: stretch;
+  }
+
+  .kg-canvas {
+    height: min(68vh, 640px);
+    background: var(--sl-color-black);
+    border: 1px solid var(--ch-rule);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+
+  .kg-panel {
+    height: min(68vh, 640px);
+    overflow-y: auto;
+    padding: 1rem;
+    font-size: 0.875rem;
+    line-height: 1.6;
+    background: var(--ch-surface);
+    border: 1px solid var(--ch-rule);
+    border-radius: 8px;
+  }
+  .kg-panel h3 { font-size: 1.02rem; margin: 0.2rem 0 0.5rem; line-height: 1.35; }
+  .kg-panel h4 {
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--sl-color-gray-3);
+    margin: 1.1rem 0 0.4rem;
+  }
+  .kg-panel p { margin: 0 0 0.6rem; }
+  .kg-panel-empty h3 { margin-top: 0; }
+  .kg-panel-empty p { color: var(--sl-color-gray-3); }
+
+  .kg-kind {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--sl-color-gray-3);
+  }
+  .kg-meta { color: var(--sl-color-gray-3); }
+  .kg-claim { color: var(--sl-color-gray-1); }
+  .kg-caveat {
+    font-size: 0.8rem;
+    color: var(--sl-color-gray-3);
+    border-inline-start: 2px solid var(--sl-color-gray-5);
+    padding-inline-start: 0.6rem;
+  }
+  .kg-arrow {
+    display: inline-block;
+    font-size: 0.78rem;
+    font-weight: 400;
+    font-style: italic;
+    color: var(--sl-color-accent-high);
+  }
+  .kg-tags { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+
+  .kg-links { margin: 0; padding: 0; list-style: none; }
+  .kg-links li { margin-bottom: 0.45rem; }
+  .kg-links a { font-size: 0.82rem; line-height: 1.45; display: block; }
+
+  .kg-status {
+    font-size: 0.8rem;
+    color: var(--sl-color-gray-3);
+    margin: 0.75rem 0 0;
+  }
+
+  .kg-fallback { margin-top: 1rem; font-size: 0.85rem; }
+  .kg-fallback summary { cursor: pointer; color: var(--sl-color-gray-2); }
+  .kg-list ul { columns: 2; column-gap: 2rem; list-style: none; padding: 0; }
+  .kg-list h3 { font-size: 0.9rem; margin: 1rem 0 0.4rem; }
+  .kg-list li { break-inside: avoid; margin-bottom: 0.2rem; }
+
+  @media (max-width: 60rem) {
+    .kg-stage { grid-template-columns: minmax(0, 1fr); }
+    .kg-canvas { height: 55vh; }
+    .kg-panel { height: auto; max-height: 22rem; }
+    .kg-list ul { columns: 1; }
+  }
+</style>
