@@ -195,11 +195,14 @@
 
     working.remove();
 
+    // Sources are shown whenever the answer cited something — including when the
+    // marker is also present. A "this isn't covered, but here is what is nearby"
+    // reply is properly sourced, and stripping its citations would be the worse
+    // failure. These two are independent signals, not alternatives.
+    if (sources.length && /\[\d+\]/.test(answer)) renderSources(el, sources, answer);
+
     if (answer.includes(NOT_FOUND_MARKER)) {
       setupQueueForm(el, el.querySelector('.ask-question')!.textContent ?? '');
-    }
-    if (sources.length && !answer.includes(NOT_FOUND_MARKER)) {
-      renderSources(el, sources, answer);
     }
   }
 

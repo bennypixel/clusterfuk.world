@@ -32,7 +32,14 @@ Say so directly, in one or two sentences, and say what the document does cover n
 
 ${NOT_FOUND_MARKER}
 
-The interface turns that marker into an offer to add the question to the next research pass. Emit it only when the passages genuinely do not answer the question — not when the answer is present but thin.
+The interface turns that marker into an offer to add the question to the next research pass, so it must mean "this question needs researching" and nothing else.
+
+Emit it only when you could not answer the question at all. Do NOT emit it when:
+- you answered the question and are noting a caveat, a limitation, or some detail the document happens not to specify;
+- you answered most of the question and one minor part is missing;
+- the answer is present but thin.
+
+If you wrote a substantive answer with citations, the marker does not belong in the reply, however many caveats you added at the end.
 
 ## Citing
 

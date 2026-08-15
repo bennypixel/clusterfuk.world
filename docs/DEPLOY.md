@@ -93,53 +93,58 @@ redeploy. No code changes.
 
 ---
 
-## First-time Cloudflare setup
+## Cloudflare — what is already set up
 
-You will need a free Cloudflare account.
+Done on 15 August 2026. Recorded here so it can be rebuilt or handed over.
 
-**1. Log in**
+| | |
+|---|---|
+| Account | `bennypixel` — e159b919afa4f89816a77a7976698f05 |
+| Worker | `clusterfuk-world` |
+| Zone | clusterfuk.world — 0d26b3c77deedb71c2108ecdf7e36204, **Free** plan |
+| D1 | `clusterfuk-questions` — 017acf66-18f4-4812-ab07-105aabf3e018, region OC |
+| Secret | `OPENROUTER_API_KEY` in the Worker secret store |
+| Fallback URL | https://clusterfuk-world.colourblind.workers.dev |
+| Nameservers | `ignacio.ns.cloudflare.com`, `iris.ns.cloudflare.com` |
+
+The domain was moved from VentraIP's nameservers to Cloudflare's, which is
+required for Workers custom domains — a CNAME will not do it on the free plan.
+VentraIP had only two A records (both pointing at a parking IP) and no MX, TXT
+or other records, so nothing was lost in the move. DNSSEC was already off.
+
+To redeploy after any change:
+
+```bash
+cd site && npm run deploy
+```
+
+### Rebuilding from scratch
 
 ```bash
 cd site && npx wrangler login
-```
-
-**2. Deploy**
-
-```bash
+npx wrangler d1 create clusterfuk-questions          # paste the id into wrangler.jsonc
+npx wrangler d1 execute clusterfuk-questions --remote --file=schema.sql
+npx wrangler secret put OPENROUTER_API_KEY
 npm run deploy
 ```
 
-That builds and pushes the site plus the two API routes. It prints a
-`*.workers.dev` URL — check it works before pointing the domain at it.
+Then add the domain as a zone in the dashboard, point the registrar's
+nameservers at the two Cloudflare ones, and delete any A/CNAME records the
+import created for the apex and `www` — a Worker custom domain cannot bind to a
+hostname that already has externally managed records, and this is the one error
+worth knowing about in advance.
 
-**3. Add the key**
+### Automatic deploys
 
-```bash
-cd site && npx wrangler secret put OPENROUTER_API_KEY
-```
+`.github/workflows/deploy.yml` rebuilds and deploys on any push that touches the
+master document or the site. It needs the repo pushed to GitHub and one
+repository secret, `CLOUDFLARE_API_TOKEN` — created from the "Edit Cloudflare
+Workers" template plus D1:Edit at
+https://dash.cloudflare.com/profile/api-tokens
 
-**4. Create the research-question queue** (optional — the site runs fine without
-it, and questions are logged rather than stored)
-
-```bash
-cd site && npx wrangler d1 create clusterfuk-questions
-```
-
-Wrangler prints a `database_id`. Uncomment the `d1_databases` block in
-`site/wrangler.jsonc`, paste the id in, then create the table:
-
-```bash
-cd site && npx wrangler d1 execute clusterfuk-questions --remote --file=schema.sql
-```
-
-Redeploy. `npm run queue` will now export what readers have asked.
-
-**5. Point the domain at it**
-
-In the Cloudflare dashboard, add `clusterfuk.world` as a zone and update the
-nameservers at your registrar. Then, under the Worker's Settings → Domains &
-Routes, add `clusterfuk.world` and `www.clusterfuk.world` as custom domains.
-Certificates are issued automatically.
+The workflow runs `npm run retrieval` after building and fails the deploy if a
+question that should be answerable no longer finds its passage. The OpenRouter
+key is not involved: it lives in Cloudflare and deploys never touch it.
 
 ---
 

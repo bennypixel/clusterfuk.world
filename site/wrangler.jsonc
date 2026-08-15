@@ -21,19 +21,30 @@
 
     // The model that answers questions. Override per-environment, or run
     // `npm run eval` to compare candidates before committing to one.
-    "CHAT_MODEL": "google/gemini-2.5-flash",
-    "CHAT_MODEL_FALLBACK": "meta-llama/llama-3.3-70b-instruct"
-  }
+    // Chosen from `npm run eval`. Change here and redeploy to switch models.
+    "CHAT_MODEL": "anthropic/claude-sonnet-5",
+    "CHAT_MODEL_FALLBACK": "google/gemini-2.5-flash"
+  },
 
-  // The research-question queue. Uncomment after running the D1 setup in
-  // docs/DEPLOY.md — until then the site runs fine and questions are logged
-  // rather than stored.
-  //
-  // "d1_databases": [
-  //   {
-  //     "binding": "DB",
-  //     "database_name": "clusterfuk-questions",
-  //     "database_id": "paste-the-id-that-wrangler-prints"
-  //   }
-  // ]
+  // Keep the *.workers.dev URL alive alongside the custom domain. Adding routes
+  // turns it off by default, which would leave no working URL at all while DNS
+  // propagates — and it stays useful afterwards for testing a deploy.
+  "workers_dev": true,
+
+  // The live domain. Cloudflare creates and manages the DNS records for these,
+  // which is why the zone has to be on Cloudflare nameservers.
+  "routes": [
+    { "pattern": "clusterfuk.world", "custom_domain": true },
+    { "pattern": "www.clusterfuk.world", "custom_domain": true }
+  ],
+
+  // The research-question queue: questions the document could not answer.
+  // Created in region OC, so it sits close to most of the likely readership.
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "clusterfuk-questions",
+      "database_id": "017acf66-18f4-4812-ab07-105aabf3e018"
+    }
+  ]
 }

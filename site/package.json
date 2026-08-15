@@ -17,7 +17,7 @@
     "retrieval": "node --experimental-strip-types scripts/test-retrieval.mts",
     "eval": "node --experimental-strip-types scripts/eval-models.mts",
     "queue": "node scripts/export-queue.mjs",
-    "deploy": "npm run build && wrangler deploy",
+    "deploy": "npm run build && wrangler deploy -c dist/server/wrangler.json",
     "astro": "astro"
   },
   "dependencies": {
