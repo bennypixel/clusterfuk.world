@@ -65,6 +65,22 @@ jobs:
         working-directory: site
         run: npm run retrieval
 
+      # The downloads are written into public/ and picked up by Astro's build, so
+      # they are order-dependent — and a mistake there is invisible locally,
+      # because a previous run leaves the files in public/ ready to be copied.
+      # Only a clean checkout catches it, which is exactly what this is.
+      - name: Check the downloads reached the output
+        working-directory: site
+        run: |
+          for ext in pdf docx md; do
+            file="dist/client/downloads/cluster-headache-master-reference.$ext"
+            if [ ! -s "$file" ]; then
+              echo "::error::$file is missing or empty — the exports did not reach the build output"
+              exit 1
+            fi
+            echo "ok: $file ($(du -h "$file" | cut -f1))"
+          done
+
       - name: Deploy
         working-directory: site
         env:

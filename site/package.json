@@ -11,7 +11,7 @@
     "env": "node scripts/sync-env.mjs",
     "prepare:all": "npm run content && npm run chunks && npm run graph && npm run env",
     "dev": "npm run prepare:all && astro dev",
-    "build": "npm run prepare:all && astro build && npm run exports",
+    "build": "npm run prepare:all && npm run exports && astro build",
     "preview": "astro preview",
     "exports": "node scripts/build-exports.mjs",
     "retrieval": "node --experimental-strip-types scripts/test-retrieval.mts",

@@ -13,6 +13,12 @@
  * PDF rendering uses whichever Chromium-family browser is already installed. If
  * none is found the PDF is skipped with a warning rather than failing the build;
  * the other two formats do not need one.
+ *
+ * This must run BEFORE `astro build`, not after. The files are written into
+ * public/, and Astro copies public/ into the output as part of its build — so
+ * running this afterwards leaves the downloads on disk but absent from the
+ * deployed site. That failure hides on a machine that has built before, because
+ * the previous run's files are already sitting in public/ waiting to be copied.
  */
 
 import fs from 'node:fs';
