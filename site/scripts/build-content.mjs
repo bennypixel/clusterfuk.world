@@ -332,6 +332,43 @@ function describe(md) {
 
 /* -------------------------------------------------------------------- emit */
 
+/**
+ * Before wiping the generated directory, check whether anyone has edited a
+ * hand-written page in place. `src/content/docs/` looks exactly like somewhere
+ * you would edit the site, and it is destroyed and rebuilt on every run — so
+ * silently discarding those edits is a trap worth closing rather than
+ * documenting.
+ */
+if (fs.existsSync(PATHS.docs) && fs.existsSync(PATHS.staticPages)) {
+  const edited = fs
+    .readdirSync(PATHS.staticPages)
+    .filter((file) => /\.mdx?$/.test(file))
+    .filter((file) => {
+      const generated = path.join(PATHS.docs, file);
+      if (!fs.existsSync(generated)) return false;
+      return fs.readFileSync(generated, 'utf8') !== fs.readFileSync(path.join(PATHS.staticPages, file), 'utf8');
+    });
+
+  if (edited.length) {
+    const rescueDir = path.resolve(PATHS.root, 'site', '.astro', 'rescued');
+    fs.mkdirSync(rescueDir, { recursive: true });
+    for (const file of edited) {
+      fs.copyFileSync(path.join(PATHS.docs, file), path.join(rescueDir, file));
+    }
+    console.error(
+      `\n  STOPPED — edits found in the generated directory.\n\n` +
+        `  These pages differ from their source in content-static/:\n` +
+        edited.map((f) => `    src/content/docs/${f}`).join('\n') +
+        `\n\n  That directory is rebuilt from scratch on every build, so continuing\n` +
+        `  would have discarded the changes. Copies have been saved to:\n` +
+        `    site/.astro/rescued/\n\n` +
+        `  Move the edits into site/content-static/ and run again. That is the\n` +
+        `  directory to edit — it is version-controlled and survives builds.\n`
+    );
+    process.exit(1);
+  }
+}
+
 fs.rmSync(PATHS.docs, { recursive: true, force: true });
 fs.mkdirSync(PATHS.docs, { recursive: true });
 fs.mkdirSync(PATHS.generated, { recursive: true });

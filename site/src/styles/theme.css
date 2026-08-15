@@ -190,6 +190,23 @@
 .mermaid-diagram svg { max-width: 100%; height: auto; display: block; margin: 0 auto; }
 .mermaid-diagram noscript pre { font-size: 0.8rem; white-space: pre-wrap; }
 
+/* ------------------------------------------------------------ splash hero */
+
+/*
+ * The splash hero lays out as two columns with the second reserved for a hero
+ * image. This site does not use one, so that column is dead space — and it
+ * squeezes the tagline into a 500px measure, which turns a few sentences into a
+ * tall wall of text. Reclaim the width when there is no image to show.
+ */
+.hero:not(:has(img)):not(:has(picture)) {
+  grid-template-columns: 1fr;
+}
+
+.hero .copy .tagline {
+  max-width: 46rem;
+  text-wrap: pretty;
+}
+
 /* ------------------------------------------------------------ site chrome */
 
 .ch-notice {

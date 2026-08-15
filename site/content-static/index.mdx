@@ -1,14 +1,11 @@
 ---
 title: "Cluster Headache: The Master Reference"
-description: "An independent, continuously updated reference on cluster headache — evidence-tagged, sourced, and honest about what is contested."
+description: "An independent, regularly updated reference on cluster headaches. All sourced and cited, agreed knowns, and what's contested."
 template: splash
 editUrl: false
 hero:
   tagline: >-
-    Eighty thousand words on cluster headache, assembled from the peer-reviewed
-    literature, trial registries, regulator documents and the patient community —
-    with every claim tagged for where it came from, and every contradiction left
-    visible rather than tidied away.
+    This document of eighty thousand words on cluster headaches was supposed to be the quick option. Frustrated trying to find news or papers on relevant developments, and bored of rabbit holes of research to find credible sources, I dispatched a crack team of AI research assistants, who scoured the web for facts. And that is this. 
   actions:
     - text: Start with the summary
       link: /executive-summary/
@@ -34,61 +31,81 @@ import { Card, CardGrid } from '@astrojs/starlight/components';
 
 ## What this is
 
-Cluster headache is rare enough to be badly served and severe enough that the
-gaps matter. This document is one attempt to gather what is actually known in one
-place, at full depth, without flattening the disagreements.
+Cluster headaches are hard to research. 
+My team of helpers came back with a lot of information, which was wonderful. 
+Having not studied in a scientific field since school, I assumed I'd be more 
+than capable of parsing the data, constructing a mono-document, 
+and understanding the complexity. I was wrong. 
 
-It does three things that general summaries usually do not. It tags every claim
-with its provenance, so the difference between a randomised trial and a message
-board is visible on the page rather than buried. It keeps contradictions intact —
-where a 2025 meta-analysis and a Danish registry study disagree about suicide
-risk, both are here, and so is the disagreement. And it takes the patient
-community seriously as a source of knowledge, because on this condition the
-community has repeatedly arrived first.
+So with the assistance of further AI helpers, the disparate texts, trials, 
+and stories became one big massive document. This document is my attempt to 
+gather what is actually known about CH in one place, at full depth, 
+for anyone who is interested. 
+
+Which is great. Except, I can only grasp the high level ideas, and I wanted detail!
+Then I thought - why not just make a retrieval system, so I can ask a language model 
+to ELI5 without tapping into its un-citable training data and ruining an 
+otherwise accurate answer! (In other words, if I ask the document a question, 
+I only want it answering from the document, not from what it learnt in training) 
+This was harder than I anticipated, and it's still not perfect, 
+but it's pretty bloody close :)
+
+In the document, every claim is tagged with its provenance, so the 
+difference between a randomised trial and a message
+board is clear. Contradictions are kept intact, 
+so where a 2025 meta-analysis and a 
+Danish registry study disagree about suicide
+risk, both are included with the disagreement. 
+The patient community is also taken seriously as a 
+source of knowledge, as we're the most motivated 
+(and historically first) when it comes to 
+new treatments and the like.
 
 <CardGrid>
-  <Card title="Where the evidence is strongest" icon="approve-check">
+  <Card title="Facts" icon="approve-check">
     High-flow oxygen and subcutaneous sumatriptan for attacks; verapamil and
-    occipital steroid injection for prevention — and the reasons each is
-    less impressive than its headline number.
+    occipital steroid injection for prevention.
     [Treatment →](/treatment/)
   </Card>
-  <Card title="What the community worked out first" icon="heart">
+  <Card title="People Power" icon="heart">
     Psychedelics travelled from a 1998 message board to controlled trials at
     Yale. The vitamin D3 regimen is used by thousands and formally tested by
     almost nobody.
     [Citizen science →](/citizen-science/)
   </Card>
-  <Card title="What nobody knows yet" icon="warning">
+  <Card title="Unknowns" icon="warning">
     Why chronic cluster headache resists nearly everything episodic responds to;
     whether CGRP is raised or lowered; why East Asian cohorts look different.
     [Open questions →](/open-questions/)
   </Card>
-  <Card title="What is coming" icon="rocket">
+  <Card title="Next" icon="rocket">
     PACAP is arguably the best-evidenced untried target in headache medicine.
     The live pipeline, the funding gap, and the watchlist of what to expect when.
     [The frontier →](/frontier/)
   </Card>
 </CardGrid>
 
-## The single most important pattern
+## The Very Important Pattern
 
-One finding runs through the entire treatment section and is easy to miss:
+One finding runs through the entire treatment section:
 **almost every therapy performs worse in chronic than in episodic cluster
 headache, and the figure usually quoted is the episodic one.** CGRP monoclonal
 antibodies produced one marginal win in episodic disease and failed every chronic
 trial across three drugs. The best-evidenced neuromodulation device is
 commercially unavailable after its manufacturer collapsed. If you have the
-chronic form, read the headline numbers with that in mind — the document does.
+chronic form, read the statistics and results with that in mind.
 
 ## How to use it
 
-Read the [executive summary](/executive-summary/) first; it carries the whole
+Read the [executive summary](/executive-summary/) first; it's got the whole
 argument. Use [search](/contents/) for anything specific — it covers the full
 text including tables. The [knowledge graph](/graph/) shows how treatments,
 mechanisms and trials connect. The [assistant](/ask/) answers from the text and
-links to the passage it used, and will tell you when the answer simply is not
+links to the passage it used, and will tell you when the answer is not
 there.
 
 The whole thing is [downloadable](/download/) as PDF, Word or Markdown, and there
-is no login, no tracking and nothing for sale.
+is no login, no tracking and nothing for sale. I hope this is useful, 
+go do useful things with it.
+
+Ben
